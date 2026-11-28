@@ -33,6 +33,47 @@ app.get('/health', async (req, res)=>{
     }
 })
 
+app.get("/health", (_req, res) => {
+    console.log("instance", process.env.INSTANCE_ID)
+    console.log("PORT", process.env.PORT)
+
+  res.status(200).json({
+    status: "ok",
+    service: "shopflow-api",
+    instanceId: process.env.INSTANCE_ID ?? "shopflow-default",
+    pid: process.pid,
+    port: Number(process.env.PORT ?? 5000),
+  });
+});
+
+// Liveness
+app.get("/health/live", (_req, res) => {
+  return res.status(200).json({
+    status: "alive",
+    instanceId: process.env.INSTANCE_ID ?? "default",
+    pid: process.pid,
+  });
+});
+
+// Readiness
+app.get("/health/ready", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+
+    return res.status(200).json({
+      status: "ready",
+      instanceId: process.env.INSTANCE_ID ?? "default",
+      database: "connected",
+    });
+  } catch {
+    return res.status(503).json({
+      status: "not_ready",
+      instanceId: process.env.INSTANCE_ID ?? "default",
+      database: "unavailable",
+    });
+  }
+});
+
 app.get('/api', (req, res) => {
     res.status(200).json({ message: "hello world" });
 });

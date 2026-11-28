@@ -65,7 +65,7 @@ const getSingleProductController = async (req: Request, res: Response)=>{
         
         const product = await productService.getSingleProductService(id);
 
-        return res.status(201).json({success: true, message: "product created successfully", data: product});
+        return res.status(201).json({success: true, message: "product getting successfully", data: product});
     }
     catch (error) {
         console.log("error in getting product", error)
@@ -180,10 +180,7 @@ const DeleteProductController = async(req: Request, res: Response)=>{
 }
 
 
-export async function searchProductsController(
-    req: Request,
-    res: Response
-) {
+const searchProductsController = async(req: Request, res: Response)=> {
     try {
         const { minPrice, maxPrice } = req.query;
 
@@ -224,4 +221,4 @@ export async function searchProductsController(
     }
 }
 
-export { createProductController, getProductController,  getSingleProductController, DeleteProductController, patchProductController, putProductController};
+export { createProductController, getProductController,  getSingleProductController, DeleteProductController, patchProductController, putProductController, searchProductsController};

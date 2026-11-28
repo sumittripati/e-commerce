@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 dotenv.config()
 import { Client, Pool } from 'pg'
 
-const pool = new Pool({
+export const pool = new Pool({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
     user: process.env.DB_USER,
