@@ -5,8 +5,8 @@ from "../controller/product.controller";
 import { validateCreateProduct } from "../validation/validation";
 
 router.get('/', getProductController)
-router.get('/:id', getSingleProductController)
 router.get('/search', searchProductsController)
+router.get('/:id', getSingleProductController)
 router.post('/', validateCreateProduct, createProductController)
 
 // router.put('/:id', putProductController)
