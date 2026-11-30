@@ -1,6 +1,7 @@
 import { promises } from "node:dns";
 import pool from "../../config/db";
 import { CreateProductInput, Product, UpdateProductInput } from "../types/product.types";
+import { redisClient } from "../../config/redis";
 
 export async function createProduct(data: CreateProductInput) {
 
@@ -22,11 +23,40 @@ export async function getProductRepo(): Promise<Product[]> {
 }
 
 export async function getSingleProductRepo(id: string | null): Promise<Product | null> {
+
+    const cacheKey = `shopflow:product:${id}`;
+
+    // Step 1: Check Redis
+    const cachedProduct = await redisClient.get(cacheKey);
+    if (cachedProduct !== null) {
+        console.log("Cache HIT");
+
+        return JSON.parse(cachedProduct);
+    }
+
+    // Step 3: Cache MISS
+    console.log("Cache MISS");
+
     const result = await pool.query<Product>(
         `SELECT * FROM products WHERE id = $1`,
         [id]
     );
-    return result.rows[0] ?? null;
+
+    const product = result.rows[0]
+    
+    if (!product) {
+        return null;
+    }
+
+    // Step 4: Store product in Redis
+    await redisClient.set(
+        cacheKey,
+        JSON.stringify(product),
+        { EX: 60 }
+    );
+
+    // Step 5: Return product
+    return product;
 }
 
 export async function deleteSingleProductRepo(id: string | null): Promise<number | null> {
@@ -49,7 +79,7 @@ export async function patchProductRepo(id: string | null, data: UpdateProductInp
        RETURNING id, name, price, stock, created_at`,
       [data.name, data.price, data.stock, id]
     );
-    
+    await redisClient.del(`shopflow:product:${id}`);
     return result.rows[0];
 }
 
@@ -65,7 +95,7 @@ export async function putProductRepo(id: string | null, data: CreateProductInput
 
         [data.name, data.price, data.stock, id]
     );
-
+    await redisClient.del(`shopflow:product:${id}`);
     return result.rows[0];
 }
 

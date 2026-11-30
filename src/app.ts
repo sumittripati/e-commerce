@@ -7,12 +7,13 @@ import orderRouter from './orders/routes/order.routes'
 import notFound from "./middlewares/notFound";
 import errorMiddleware from "./middlewares/errorMiddleware";
 import logger from "./middlewares/logor";
-
+import cacheDemoRouter from "./routes/cache-demo.routes";
 // Middleware
 app.use(logger)
 app.use(express.json());
-
+app.use(cacheDemoRouter);
 //cors
+
 
 app.get('',(req, res)=>{
    res.status(200).json({success: true, message: "backend is runnig successfully"});

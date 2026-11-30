@@ -64,7 +64,7 @@ const getSingleProductController = async (req: Request, res: Response)=>{
         const id: string | null = parseId(req.params.id);
         
         const product = await productService.getSingleProductService(id);
-
+        
         return res.status(201).json({success: true, message: "product getting successfully", data: product});
     }
     catch (error) {
@@ -132,7 +132,6 @@ const putProductController = async(req: Request, res: Response)=>{
                 message: "Product not found"
             });
         }
-
         return res.status(200).json({
             success: true,
             message: "Product updated successfully",

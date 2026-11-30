@@ -2,8 +2,25 @@ import dotenv from 'dotenv'
 dotenv.config()
 import app from './app'
 import pool from './config/db';
+import { connectRedis, redisClient } from './config/redis';
 
 const PORT = process.env.PORT || 5001;
+
+async function startServer() {
+    try {
+        await connectRedis();
+
+        app.listen(PORT, () => {
+            console.log(`Redis Server running`);
+        });
+
+    } catch (error) {
+        console.log("Redis Server startup failed:", error);
+        process.exit(1);
+    }
+}
+
+startServer();
 
 const server = app.listen(PORT, ()=>{
   console.log(
@@ -44,14 +61,3 @@ process.on("SIGINT", () => {
 process.on("SIGTERM", () => {
   void shutdown("SIGTERM");
 });
-
-// setInterval(() => {
-//     const memory = process.memoryUsage();
-
-//     console.log({
-//         PID: process.pid,
-//         RAM: `${(memory.rss / 1024 / 1024).toFixed(2)} MB`,
-//         HeapUsed: `${(memory.heapUsed / 1024 / 1024).toFixed(2)} MB`
-//     });
-
-// }, 5000);
