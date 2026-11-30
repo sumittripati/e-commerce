@@ -6,52 +6,57 @@ import { connectRedis, redisClient } from './config/redis';
 
 const PORT = process.env.PORT || 5001;
 
-async function startServer() {
-    try {
-        await connectRedis();
-
-        app.listen(PORT, () => {
-            console.log(`Redis Server running`);
-        });
-
-    } catch (error) {
-        console.log("Redis Server startup failed:", error);
-        process.exit(1);
-    }
-}
-
-startServer();
-
-const server = app.listen(PORT, ()=>{
-  console.log(
-    `ShopFlow ${process.env.INSTANCE_ID ?? "default"} ` +
-    `running on port ${PORT}, PID ${process.pid}`
-  );
-  // console.log(`server is running on ${PORT}`)
-})
-
-
 let shuttingDown = false;
 
+// Start HTTP server only once
+const server = app.listen(PORT, () => {
+    console.log(
+        `ShopFlow ${process.env.INSTANCE_ID ?? "default"} ` +
+        `running on port ${PORT}, PID ${process.pid}`
+    );
+});
+
+// Redis connection in background
+connectRedis();
+
 async function shutdown(signal: string) {
-  if (shuttingDown) return;
-  shuttingDown = true;
+    if (shuttingDown) return;
 
-  console.log(`Received ${signal}. Shutting down...`);
+    shuttingDown = true;
 
-  server.close(async (error) => {
-    if (error) {
-      console.error("HTTP shutdown error:", error);
-    }
+    console.log(`Received ${signal}. Shutting down...`);
 
     try {
-      await pool.end();
-      process.exitCode = error ? 1 : 0;
-    } catch (poolError) {
-      console.error("Pool shutdown error:", poolError);
-      process.exitCode = 1;
+        // 1. Close HTTP server
+        await new Promise<void>((resolve, reject) => {
+            server.close((error) => {
+                if (error) reject(error);
+                else resolve();
+            });
+        });
+
+        console.log("HTTP server closed");
+
+        // 2. Close PostgreSQL
+        await pool.end();
+
+        console.log("PostgreSQL pool closed");
+
+        // 3. Close Redis
+        if (redisClient.isReady) {
+            await redisClient.quit();
+        } else if (redisClient.isOpen) {
+            redisClient.destroy();
+        }
+
+        console.log("Redis connection closed");
+
+        process.exitCode = 0;
+
+    } catch (error) {
+        console.error("Shutdown failed:", error);
+        process.exitCode = 1;
     }
-  });
 }
 
 process.on("SIGINT", () => {

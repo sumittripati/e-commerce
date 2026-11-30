@@ -15,6 +15,16 @@ app.use(cacheDemoRouter);
 //cors
 
 
+app.use((req, res, next) => {
+
+    res.setHeader(
+        "X-Instance-ID",
+        process.env.INSTANCE_ID || "default"
+    );
+
+    next();
+});
+
 app.get('',(req, res)=>{
    res.status(200).json({success: true, message: "backend is runnig successfully"});
 })
