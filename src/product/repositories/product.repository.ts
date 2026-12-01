@@ -2,7 +2,7 @@ import { promises } from "node:dns";
 import pool from "../../config/db";
 import { CreateProductInput, Product, UpdateProductInput } from "../types/product.types";
 import { redisClient } from "../../config/redis";
-import { cacheProduct, getCachedProduct } from "./product-cacheSrvice.repository";
+import { cacheProduct, getCachedProduct, invalidateProductCache } from "./product-cacheSrvice.repository";
 
 export async function createProduct(data: CreateProductInput) {
 
@@ -114,6 +114,30 @@ export async function deleteSingleProductRepo(id: string | null): Promise<number
     return result.rowCount;
 }
 
+// export async function patchProductRepo(id: string | null, data: UpdateProductInput): Promise<Product | undefined> {
+//     const result = await pool.query<Product>(
+//       `UPDATE products
+//        SET
+//          name = COALESCE($1, name),
+//          price = COALESCE($2, price),
+//          stock = COALESCE($3, stock)
+//        WHERE id = $4
+//        RETURNING id, name, price, stock, created_at`,
+//       [data.name, data.price, data.stock, id]
+//     );
+//     // await redisClient.del(`shopflow:product:${id}`);
+//     try {
+//     if (redisClient.isReady) {
+//         await redisClient.del(
+//             `shopflow:product:${id}`
+//         );
+//     }
+//     } catch (error) {
+//     console.log("Cache invalidation failed");
+//     }
+//     return result.rows[0];
+// }
+
 export async function patchProductRepo(id: string | null, data: UpdateProductInput): Promise<Product | undefined> {
     const result = await pool.query<Product>(
       `UPDATE products
@@ -125,15 +149,9 @@ export async function patchProductRepo(id: string | null, data: UpdateProductInp
        RETURNING id, name, price, stock, created_at`,
       [data.name, data.price, data.stock, id]
     );
-    // await redisClient.del(`shopflow:product:${id}`);
-    try {
-    if (redisClient.isReady) {
-        await redisClient.del(
-            `shopflow:product:${id}`
-        );
-    }
-    } catch (error) {
-    console.log("Cache invalidation failed");
+    const invalidated = await invalidateProductCache(id);
+    if (!invalidated) {
+        console.warn(`Cache invalidation unconfirmed for product ${id}`);
     }
     return result.rows[0];
 }

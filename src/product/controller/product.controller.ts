@@ -41,23 +41,94 @@ import { Request, Response, NextFunction } from "express"
 import * as productService from "../services/product.service";
 import {parseId} from '../validation/validation'
 import strict from "node:assert/strict";
+import { listProducts } from "../services/product-list.service";
+import { decodeCursor, parsePositiveLimit, ProductSort } from "../utils/product-pagination";
+
+// const getProductController = async (req: Request, res: Response, next: NextFunction)=>{
+//     try {
+
+//         const product = await productService.getProductService();
+
+//         return res.status(201).json({success: true, message: "product created successfully", data: product});
+//     }
+//     catch (error) {
+//         console.log("error in getting product", error)
+//         // return res.status(500).json({
+//         //     success: false,
+//         //     message: "error in getting product"
+//         // })
+//         next(error);
+//     }
+// }
 
 const getProductController = async (req: Request, res: Response, next: NextFunction)=>{
-    try {
+  try {
+    const limit = parsePositiveLimit(
+      req.query.limit
+    );
 
-        const product = await productService.getProductService();
+    const sortValue =
+      req.query.sort ?? "newest";
 
-        return res.status(201).json({success: true, message: "product created successfully", data: product});
+    if (
+      sortValue !== "newest" &&
+      sortValue !== "oldest"
+    ) {
+      return res.status(400).json({
+        message: "Invalid sort",
+      });
     }
-    catch (error) {
-        console.log("error in getting product", error)
-        // return res.status(500).json({
-        //     success: false,
-        //     message: "error in getting product"
-        // })
-        next(error);
+
+    const sort: ProductSort = sortValue;
+
+    const minPrice =
+      typeof req.query.minPrice === "string"
+        ? req.query.minPrice
+        : null;
+
+    const maxPrice =
+      typeof req.query.maxPrice === "string"
+        ? req.query.maxPrice
+        : null;
+
+    const search =
+      typeof req.query.search === "string"
+        ? req.query.search
+        : null;
+
+    const cursor =
+      typeof req.query.cursor === "string"
+        ? decodeCursor(req.query.cursor)
+        : null;
+
+    if (cursor) {
+      if (
+        cursor.sort !== sort ||
+        cursor.minPrice !== minPrice ||
+        cursor.maxPrice !== maxPrice ||
+        cursor.search !== search
+      ) {
+        return res.status(400).json({
+          message:
+            "Cursor does not match filters",
+        });
+      }
     }
-}
+
+    const result = await listProducts({
+      limit,
+      sort,
+      minPrice,
+      maxPrice,
+      search,
+      cursor,
+    });
+
+    return res.json(result);
+  } catch (error) {
+    next(error);
+  }
+};
 
 const getSingleProductController = async (req: Request, res: Response)=>{
     try {

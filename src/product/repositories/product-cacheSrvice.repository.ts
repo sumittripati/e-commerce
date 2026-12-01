@@ -54,3 +54,29 @@ export async function cacheProduct(
     console.error("Redis cache write failed:", error);
   }
 }
+
+export async function invalidateProductCache(
+  productId: string | null
+): Promise<boolean> {
+  if (
+    process.env.REDIS_ENABLED === "false" ||
+    !redisClient.isReady
+  ) {
+    return false;
+  }
+
+  try {
+    await redisClient.del(
+      `shopflow:product:${productId}`
+    );
+
+    return true;
+  } catch (error) {
+    console.error(
+      "Product cache invalidation failed:",
+      error
+    );
+
+    return false;
+  }
+}
