@@ -8,10 +8,13 @@ import notFound from "./middlewares/notFound";
 import errorMiddleware from "./middlewares/errorMiddleware";
 import logger from "./middlewares/logor";
 import cacheDemoRouter from "./routes/cache-demo.routes";
+import { rateLimitMiddleware } from "./middlewares/rate-limit.middleware";
 // Middleware
 app.use(logger)
 app.use(express.json());
 app.use(cacheDemoRouter);
+app.use("/api/products", rateLimitMiddleware);
+
 //cors
 
 
@@ -29,7 +32,7 @@ app.get('',(req, res)=>{
    res.status(200).json({success: true, message: "backend is runnig successfully"});
 })
 
-app.get('/health', async (req, res)=>{
+app.get('/db/health', async (req, res)=>{
    try {
         await pool.query('SELECT 1')
         res.status(200).json({
