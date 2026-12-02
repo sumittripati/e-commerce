@@ -62,7 +62,7 @@ export async function getProductRepo(): Promise<Product[]> {
 
 
 export async function getSingleProductRepo(
-  id: string
+  id: string | null
 ): Promise<Product | null> {
 
   // Step 1: Redis lookup

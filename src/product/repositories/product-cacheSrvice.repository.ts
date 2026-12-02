@@ -3,12 +3,12 @@ import type { Product } from "../types/product.types";
 
 const PRODUCT_CACHE_TTL = 60;
 
-function productCacheKey(productId: string): string {
+function productCacheKey(productId: string | null): string {
   return `shopflow:product:${productId}`;
 }
 
 export async function getCachedProduct(
-  productId: string
+  productId: string | null
 ): Promise<Product | null> {
   if (
     process.env.REDIS_ENABLED === "false" ||
@@ -34,7 +34,7 @@ export async function getCachedProduct(
 }
 
 export async function cacheProduct(
-  productId: string,
+  productId: string | null,
   product: Product
 ): Promise<void> {
   if (
