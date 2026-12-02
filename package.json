@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node dist/server.js",
     "dev": "tsx --watch src/server.ts",
+    "dev:product-lab": "tsx watch src/labs/product-http.server.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && tsup src/server.ts --format cjs --clean"
   },

@@ -2,11 +2,21 @@ import type { Request, Response } from "express";
 
 import { localProductClient } from "../../clients/local-product.client";
 import { previewOrderService } from "../services/order-preview.service";
+import { ProductReader } from "../types/product-reader";
+import { httpProductClient } from "../../clients/http-product.client";
+
+
+
+const productReader: ProductReader =
+    process.env.PRODUCT_COMMUNICATION === "http"
+        ? httpProductClient
+        : localProductClient;
 
 export async function previewOrderController(
     req: Request,
     res: Response
 ) {
+    console.log("product service")
     try {
 
         const { productId, quantity } = req.body ?? {};
@@ -22,11 +32,12 @@ export async function previewOrderController(
             });
         }
 
-        const result = await previewOrderService(
-            { productId, quantity },
-            localProductClient
-        );
-
+        // const result = await previewOrderService(
+        //     { productId, quantity },
+        //     localProductClient
+        // );
+        const result = await previewOrderService({ productId, quantity },productReader);
+        console.log("product service", result)
         if (result.status === "PRODUCT_NOT_FOUND") {
             return res.status(404).json(result);
         }
@@ -39,8 +50,17 @@ export async function previewOrderController(
 
     } catch (error) {
 
-        return res.status(500).json({
-            message: "Internal server error"
+    if (
+        error instanceof Error &&
+        error.message === "PRODUCT_SERVICE_UNAVAILABLE"
+    ) {
+        return res.status(503).json({
+            message: "Product service unavailable"
         });
     }
+
+    return res.status(500).json({
+        message: "Internal server error"
+    });
+}
 }
