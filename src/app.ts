@@ -61,7 +61,7 @@ app.get("/health", (_req, res) => {
 });
 
 // Liveness
-app.get("/health/live", (_req, res) => {
+app.get("/api/health/live", (_req, res) => {
   return res.status(200).json({
     status: "alive",
     instanceId: process.env.INSTANCE_ID ?? "default",

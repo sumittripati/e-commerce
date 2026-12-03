@@ -61,40 +61,71 @@ export async function getProductRepo(): Promise<Product[]> {
 // }
 
 
+// export async function getSingleProductRepo(
+//   id: string | null
+// ): Promise<Product | null> {
+
+//   // Step 1: Redis lookup
+//   const cachedProduct = await getCachedProduct(id);
+
+//   // Step 2: Cache HIT
+//   if (cachedProduct !== null) {
+//     return cachedProduct;
+//   }
+
+//   // Step 3: PostgreSQL fallback
+//   const result = await pool.query<Product>(
+//     `SELECT id, name, price, stock, created_at
+//      FROM products
+//      WHERE id = $1`,
+//     [id]
+//   );
+
+//   // Step 4: Check product existence
+//   const product = result.rows[0];
+
+//   if (!product) {
+//     return null;
+//   }
+
+//   // Step 5: Populate Redis cache
+//   await cacheProduct(id, product);
+
+//   // Step 6: Return product
+//   return product;
+// }
+
 export async function getSingleProductRepo(
-  id: string | null
+    id: string | null
 ): Promise<Product | null> {
 
-  // Step 1: Redis lookup
-  const cachedProduct = await getCachedProduct(id);
+    if (!id) {
+        return null;
+    }
 
-  // Step 2: Cache HIT
-  if (cachedProduct !== null) {
-    return cachedProduct;
-  }
+    const cachedProduct = await getCachedProduct(id);
 
-  // Step 3: PostgreSQL fallback
-  const result = await pool.query<Product>(
-    `SELECT id, name, price, stock, created_at
-     FROM products
-     WHERE id = $1`,
-    [id]
-  );
+    if (cachedProduct !== null) {
+        return cachedProduct;
+    }
 
-  // Step 4: Check product existence
-  const product = result.rows[0];
+    const result = await pool.query<Product>(
+        `SELECT id, name, price, stock, created_at
+         FROM products
+         WHERE id = $1`,
+        [id]
+    );
 
-  if (!product) {
-    return null;
-  }
+    const product = result.rows[0];
 
-  // Step 5: Populate Redis cache
-  await cacheProduct(id, product);
+    if (!product) {
+        return null;
+    }
+    console.log("product from docker api in repo", product)
+    await cacheProduct(id, product);
 
-  // Step 6: Return product
-  return product;
+    return product;
 }
-
 
 export async function deleteSingleProductRepo(id: string | null): Promise<number | null> {
     const result = await pool.query<Product>(

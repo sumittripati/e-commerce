@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "outDir": "../../dist/product-service"
+  },
+  "include": [
+    "src/**/*.ts",
+    "../../src/modules/products/**/*.ts",
+    "../../src/config/**/*.ts",
+    "../../src/services/product-cache.service.ts",
+    "../../src/services/product-loader.service.ts",
+    "../../src/types/**/*.ts"
+  ]
+}

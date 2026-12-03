@@ -103,3 +103,16 @@ export async function connectRedis(): Promise<boolean> {
         return false;
     }
 }
+export async function closeRedis(): Promise<void> {
+    try {
+        if (redisClient.isReady) {
+            await redisClient.quit();
+            console.log("Redis connection closed");
+        } else if (redisClient.isOpen) {
+            redisClient.destroy();
+            console.log("Redis connection destroyed");
+        }
+    } catch (error) {
+        console.error("Redis shutdown error:", error);
+    }
+}
