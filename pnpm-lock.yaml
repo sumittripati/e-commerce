@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      amqplib:
+        specifier: ^2.4.3
+        version: 2.4.3
       bcrypt:
         specifier: ^6.0.0
         version: 6.0.0
@@ -27,6 +30,9 @@ importers:
         specifier: ^6.4.0
         version: 6.4.0
     devDependencies:
+      '@types/amqplib':
+        specifier: ^2.2.1
+        version: 2.2.1
       '@types/bcrypt':
         specifier: ^6.0.0
         version: 6.0.0
@@ -412,6 +418,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@types/amqplib@2.2.1':
+    resolution: {integrity: sha512-P/mqQzKg3EGkgYGlYCVxukVFbUUq9tQVMACF273hSzfdh2KLa2KswNSRz/TYUxeHUDWdXlEdImMpPEtkwbSHNQ==}
+    deprecated: This is a stub types definition. amqplib provides its own type definitions, so you do not need this installed.
+
   '@types/bcrypt@6.0.0':
     resolution: {integrity: sha512-/oJGukuH3D2+D+3H4JWLaAsJ/ji86dhRidzZ/Od7H/i8g+aCmvkeCc6Ni/f9uxGLSQVCRZkX2/lqEFG2BvWtlQ==}
 
@@ -579,6 +589,10 @@ packages:
     resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
     engines: {node: '>=0.4.0'}
     hasBin: true
+
+  amqplib@2.4.3:
+    resolution: {integrity: sha512-WWdpwphKYa2UxVYXqN1QjBdgs5j7pcGPmmLqz+wcvyRdp7bsM+SWP17wMFvYepziVseGLutYsvlV7tnjg/9W0Q==}
+    engines: {node: '>=18'}
 
   ansi-regex@5.0.1:
     resolution: {integrity: sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==}
@@ -1468,6 +1482,10 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.68.8':
     optional: true
 
+  '@types/amqplib@2.2.1':
+    dependencies:
+      amqplib: 2.4.3
+
   '@types/bcrypt@6.0.0':
     dependencies:
       '@types/node': 26.6.6
@@ -1587,6 +1605,8 @@ snapshots:
       negotiator: 1.1.0
 
   acorn@8.19.0: {}
+
+  amqplib@2.4.3: {}
 
   ansi-regex@5.0.1: {}
 

@@ -16,6 +16,26 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
+  
+  rabbitmq:
+    image: rabbitmq:4-management
+
+    container_name: shopflow-rabbitmq
+
+    hostname: shopflow-rabbitmq
+
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+
+    restart: unless-stopped
+
+    volumes:
+      rabbitmq-data:
+      name: shopflow-rabbitmq-data
 
 volumes:
   postgres_data:
