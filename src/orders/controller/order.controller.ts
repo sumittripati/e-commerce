@@ -4,6 +4,7 @@ import { parseId } from "../../product/validation/validation";
 import { AppError } from "../../utils/AppError";
 import { CreateOrderInput } from "../types/order.type";
 import { publishOrderCreatedNotification } from "../../messaging/notification.publisher";
+import { verifyProductDependency } from "../services/order-dependency.service";
 
 const getOrderByIdController = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -55,6 +56,7 @@ async function createOrderController(
     try {
         const data: CreateOrderInput = req.body;
 
+        await verifyProductDependency(data.items.map((item) => item.productId));
         // Step 1: Create order
         // Iske andar DB transaction COMMIT ho jani chahiye
         const order = await orderService.createOrderService(data);

@@ -9,11 +9,15 @@ import errorMiddleware from "./middlewares/errorMiddleware";
 import logger from "./middlewares/logor";
 import cacheDemoRouter from "./routes/cache-demo.routes";
 import { rateLimitMiddleware } from "./middlewares/rate-limit.middleware";
+import { dependencyErrorMiddleware } from "./middlewares/dependency-error.middleware";
+import { failureInjectionMiddleware } from "./middlewares/failure-injection.middleware";
 // Middleware
 app.use(logger)
 app.use(express.json());
 app.use(cacheDemoRouter);
 app.use("/api/products", rateLimitMiddleware);
+app.use(failureInjectionMiddleware);
+
 
 //cors
 
@@ -99,4 +103,6 @@ app.use('/api/orders', orderRouter)
 
 app.use(notFound)
 app.use(errorMiddleware)
+app.use(dependencyErrorMiddleware);
+
 export default app

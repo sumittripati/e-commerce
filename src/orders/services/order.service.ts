@@ -3,7 +3,6 @@ import pool from "../../config/db";
 import { AppError } from "../../utils/AppError";
 import { toPaise, fromPaise } from "../../utils/money";
 import { CreateOrderInput, ProductRow } from "../types/order.type";
-
 export async function getOrderByIdService(id: string | null) {
 
     const rows = await orderRepository.getOrderByIdRepo(id);
