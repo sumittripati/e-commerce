@@ -1,5 +1,6 @@
 
 import pool from "../../config/db";
+import { invalidateProductCache } from "../../product/repositories/product-cacheSrvice.repository";
 import {
   emitOrderStatus,
 } from "../../realtime/socket.server";
@@ -53,6 +54,7 @@ export async function updateOrderStatus(
 
   let committed = false;
   let event: OrderStatusEvent;
+  let restoredProducts: string[] = [];
 
   try {
     await client.query("BEGIN");
@@ -88,10 +90,27 @@ export async function updateOrderStatus(
       );
     }
 
+    if (nextStatus === "CANCELLED") {
+      const items = await client.query<{ product_id: string; quantity: number }>(
+        "SELECT product_id, quantity FROM order_items WHERE order_id = $1 ORDER BY product_id",
+        [orderId]
+      );
+      for (const item of items.rows) {
+        const restored = await client.query(
+          "UPDATE products SET stock = stock + $1 WHERE id = $2 AND stock <= 2147483647 - $1",
+          [item.quantity, item.product_id]
+        );
+        if (restored.rowCount !== 1) {
+          throw new InvalidOrderTransitionError("Cancelling this order would exceed the stock limit");
+        }
+      }
+      restoredProducts = items.rows.map((item) => item.product_id);
+    }
+
     await client.query(
       `
         UPDATE orders
-        SET status = $1
+        SET status = $1, updated_at = NOW()
         WHERE id = $2
       `,
       [nextStatus, orderId]
@@ -122,7 +141,7 @@ export async function updateOrderStatus(
     client.release();
   }
 
-  // Best-effort live update after successful commit.
+  await Promise.all(restoredProducts.map(invalidateProductCache));
   emitOrderStatus(event);
 
   return event;

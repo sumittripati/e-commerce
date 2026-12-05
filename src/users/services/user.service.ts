@@ -1,16 +1,12 @@
+import bcrypt from "bcrypt";
 import * as userRepository from "../repositories/user.repository";
-import { CreateUserInput, User } from "../types/user.types";
+import type { CreateUserInput, User } from "../types/user.types";
 
-// POST
-export async function createUserService(
-    data: CreateUserInput
-): Promise<User> {
-
-    return await userRepository.createUserRepo(data);
+export async function createUserService(data: CreateUserInput): Promise<User> {
+  const passwordHash = data.password === undefined ? null : await bcrypt.hash(data.password, 12);
+  return userRepository.createUserRepo(data.name.trim(), data.email.trim(), passwordHash);
 }
 
-// GET
 export async function getUserService(): Promise<User[]> {
-
-    return await userRepository.getUserRepo();
+  return userRepository.getUserRepo();
 }

@@ -5,13 +5,17 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "node dist/server.js",
+    "start": "node dist/server.cjs",
+    "start:product": "node dist/product-service.cjs",
+    "start:worker": "node dist/notification-worker.cjs",
     "dev": "tsx --watch src/server.ts",
     "dev:product-lab": "tsx watch src/labs/product-http.server.ts",
+    "dev:product": "tsx watch services/product-service/src/server.ts",
+    "db:migrate": "tsx src/scripts/migrate.ts",
     "worker:notifications": "tsx src/workers/notification.worker.ts",
     "test:duplicate": "tsx src/scripts/test-duplicate-notification.ts",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && tsup src/server.ts --format cjs --clean"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p services/product-service/tsconfig.json",
+    "build": "npm run typecheck && tsup"
   },
   "keywords": [],
   "author": "",

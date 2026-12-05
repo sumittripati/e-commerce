@@ -1,3 +1,5 @@
+import "dotenv/config";
+import { parseId } from "../product/validation/validation";
 import {
   SignJWT,
   jwtVerify,
@@ -56,9 +58,9 @@ export async function verifyAccessToken(
     }
   );
 
+  const subject = parseId(payload.sub);
   if (
-    typeof payload.sub !== "string" ||
-    !/^[1-9]\d*$/.test(payload.sub) ||
+    !subject ||
     (
       payload.role !== "customer" &&
       payload.role !== "admin"
@@ -68,7 +70,7 @@ export async function verifyAccessToken(
   }
 
   return {
-    id: payload.sub,
+    id: subject,
     role: payload.role,
   };
 }

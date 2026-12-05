@@ -1,70 +1,32 @@
-import { DependencyTimeoutError, DependencyUnavailableError } from "../../middlewares/dependency-error.middleware";
-
-interface ProductDTO {
-  id: string;
-  name: string;
-  price: string;
-  stock: number;
-}
+import { DependencyTimeoutError, DependencyUnavailableError } from "../../resilience/errors";
+import type { ProductSnapshot } from "../types/product-reader";
 
 export class HttpProductReader {
   private readonly baseUrl =
-    process.env.PRODUCT_API_BASE_URL ??
-    "http://127.0.0.1:6001";
+    process.env.PRODUCT_SERVICE_URL || process.env.PRODUCT_API_BASE_URL || "http://127.0.0.1:6001";
+  private readonly timeoutMs = Number(process.env.PRODUCT_API_TIMEOUT_MS || 1500);
 
-  private readonly timeoutMs =
-    Number(process.env.PRODUCT_API_TIMEOUT_MS ?? 1500);
-
-  async getById(
-    productId: string
-  ): Promise<ProductDTO | null> {
-    const url = new URL(
-      `/products/${encodeURIComponent(productId)}`,
-      this.baseUrl
-    );
+  async getById(productId: string, signal?: AbortSignal): Promise<ProductSnapshot | null> {
+    const timeout = AbortSignal.timeout(this.timeoutMs);
+    const requestSignal = signal ? AbortSignal.any([timeout, signal]) : timeout;
 
     try {
-      const response = await fetch(url, {
-        method: "GET",
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
+      const url = new URL(`/internal/products/${encodeURIComponent(productId)}`, this.baseUrl);
+      const response = await fetch(url, { signal: requestSignal });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`Unexpected product response ${response.status}`);
 
-      if (response.status === 404) {
-        return null;
+      const product = (await response.json()) as ProductSnapshot;
+      if (!product || product.id !== productId || typeof product.name !== "string" ||
+          typeof product.price !== "string" || !/^\d+(\.\d{1,2})?$/.test(product.price) ||
+          !Number.isSafeInteger(product.stock) || product.stock < 0) {
+        throw new Error("Invalid product response");
       }
-
-      if (!response.ok) {
-        throw new DependencyUnavailableError(
-          "Product Service"
-        );
-      }
-
-      const product =
-        (await response.json()) as ProductDTO;
 
       return product;
-    } catch (error) {
-      if (
-        error instanceof DependencyUnavailableError
-      ) {
-        throw error;
-      }
-
-      if (
-        error instanceof Error &&
-        (
-          error.name === "TimeoutError" ||
-          error.name === "AbortError"
-        )
-      ) {
-        throw new DependencyTimeoutError(
-          "Product Service"
-        );
-      }
-
-      throw new DependencyUnavailableError(
-        "Product Service"
-      );
+    } catch {
+      if (requestSignal.aborted) throw new DependencyTimeoutError("Product Service");
+      throw new DependencyUnavailableError("Product Service");
     }
   }
 }

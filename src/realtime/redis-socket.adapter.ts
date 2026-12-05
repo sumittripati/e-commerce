@@ -1,79 +1,55 @@
-import {
-  createAdapter,
-} from "@socket.io/redis-adapter";
+import { createAdapter } from "@socket.io/redis-adapter";
+import { redisClient } from "../config/redis";
+import type { ShopFlowIO } from "./socket.server";
 
-import {
-  createClient,
-  type RedisClientType,
-} from "redis";
+let clients: ReturnType<typeof createAdapterClient>[] = [];
 
-import type {
-  ShopFlowIO,
-} from "./socket.server";
-
-let publisher: RedisClientType | null = null;
-let subscriber: RedisClientType | null = null;
-
-export async function setupRedisSocketAdapter(
-  io: ShopFlowIO
-): Promise<void> {
-  const redisUrl =
-    process.env.REDIS_URL ??
-    "redis://127.0.0.1:6379";
-
-  const pubClient = createClient({
-    url: redisUrl,
+function createAdapterClient() {
+  let connected = false;
+  const client = redisClient.duplicate({
+    socket: {
+      connectTimeout: 5000,
+      reconnectStrategy: (retries, error) =>
+        connected ? Math.min(250 * 2 ** retries, 5000) : error,
+    },
   });
-
-  const subClient = pubClient.duplicate();
-
-  pubClient.on("error", (error) => {
-    console.error(
-      "Socket Redis publisher error:",
-      error
-    );
-  });
-
-  subClient.on("error", (error) => {
-    console.error(
-      "Socket Redis subscriber error:",
-      error
-    );
-  });
-
-  try {
-    await Promise.all([
-      pubClient.connect(),
-      subClient.connect(),
-    ]);
-  } catch (error) {
-    await Promise.allSettled([
-      pubClient.quit(),
-      subClient.quit(),
-    ]);
-
-    throw error;
-  }
-
-  io.adapter(
-    createAdapter(pubClient, subClient)
-  );
-
-  publisher = pubClient;
-  subscriber = subClient;
-
-  console.log(
-    "Socket.IO Redis adapter connected"
-  );
+  client.on("ready", () => { connected = true; });
+  client.on("error", (error) => console.error("Socket.IO Redis error:", error.message));
+  return client;
 }
 
-export async function closeRedisSocketAdapter():
-  Promise<void> {
-  await Promise.allSettled([
-    publisher?.quit(),
-    subscriber?.quit(),
-  ]);
+export async function setupRedisSocketAdapter(io: ShopFlowIO): Promise<void> {
+  const publisher = createAdapterClient();
+  const subscriber = createAdapterClient();
+  clients = [publisher, subscriber];
+  // The adapter dispatches Redis publishes without awaiting them.
+  const safePublisher = {
+    on: publisher.on.bind(publisher),
+    off: publisher.off.bind(publisher),
+    pSubscribe: publisher.pSubscribe.bind(publisher),
+    publish: (...args: Parameters<typeof publisher.publish>) =>
+      publisher.publish(...args).catch((error) => {
+        console.error("Socket.IO broadcast failed:", error.message);
+        return 0;
+      }),
+  };
 
-  publisher = null;
-  subscriber = null;
+  try {
+    await Promise.all(clients.map((client) => client.connect()));
+    io.adapter(createAdapter(safePublisher, subscriber));
+  } catch (error) {
+    closeRedisSocketAdapter();
+    throw error;
+  }
+}
+
+export function isRedisSocketAdapterReady(): boolean {
+  return clients.length === 2 && clients.every((client) => client.isReady);
+}
+
+export function closeRedisSocketAdapter(): void {
+  for (const client of clients) {
+    if (client.isOpen) client.destroy();
+  }
+  clients = [];
 }

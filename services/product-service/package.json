@@ -6,8 +6,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.json"
+    "dev": "npm --prefix ../.. run dev:product",
+    "build": "npm --prefix ../.. run build",
+    "start": "npm --prefix ../.. run start:product"
   },
   "keywords": [],
   "author": "",

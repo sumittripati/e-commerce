@@ -22,6 +22,7 @@ export async function streamOrderStatus(
         orderId,
         userId
       );
+    if (res.destroyed) return;
 
     if (!initial) {
       res.status(404).json({

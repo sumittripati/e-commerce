@@ -68,7 +68,8 @@ export async function listProducts(
   values.push(query.limit + 1);
 
   const sql = `
-    SELECT id, name, price, stock, created_at
+    SELECT id, name, price, stock, created_at,
+           to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_timestamp
     FROM products
     ${whereClause}
     ORDER BY created_at ${direction},
@@ -76,7 +77,7 @@ export async function listProducts(
     LIMIT $${values.length}
   `;
 
-  const result = await pool.query<Product>(
+  const result = await pool.query<Product & { cursor_timestamp: string }>(
     sql,
     values
   );
@@ -84,20 +85,18 @@ export async function listProducts(
   const hasNextPage =
     result.rows.length > query.limit;
 
-  const products = result.rows.slice(
+  const rows = result.rows.slice(
     0,
     query.limit
   );
 
   const lastProduct =
-    products[products.length - 1];
+    rows[rows.length - 1];
 
   const nextCursor =
     hasNextPage && lastProduct
       ? encodeCursor({
-          createdAt:
-            new Date(lastProduct.created_at)
-              .toISOString(),
+          createdAt: lastProduct.cursor_timestamp,
           id: lastProduct.id,
           sort: query.sort,
           minPrice: query.minPrice,
@@ -107,7 +106,7 @@ export async function listProducts(
       : null;
 
   return {
-    data: products,
+    data: rows.map(({ cursor_timestamp: _cursorTimestamp, ...product }) => product),
     pagination: {
       limit: query.limit,
       hasNextPage,

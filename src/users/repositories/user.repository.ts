@@ -1,27 +1,23 @@
 import pool from "../../config/db";
-import { CreateUserInput, User } from "../types/user.types";
+import type { User } from "../types/user.types";
 
-// POST - Create user
 export async function createUserRepo(
-    data: CreateUserInput
+  name: string,
+  email: string,
+  passwordHash: string | null
 ): Promise<User> {
-
-    const result = await pool.query<User>(
-        `INSERT INTO users (name, email)
-         VALUES ($1, $2)
-         RETURNING *`,
-        [data.name, data.email]
-    );
-
-    return result.rows[0];
+  const result = await pool.query<User>(
+    `INSERT INTO users (name, email, password_hash)
+     VALUES ($1, $2, $3)
+     RETURNING id, name, email, created_at`,
+    [name, email, passwordHash]
+  );
+  return result.rows[0];
 }
 
-// GET - Get all users
 export async function getUserRepo(): Promise<User[]> {
-
-    const result = await pool.query<User>(
-        `SELECT * FROM users`
-    );
-
-    return result.rows;
+  const result = await pool.query<User>(
+    "SELECT id, name, email, created_at FROM users ORDER BY id"
+  );
+  return result.rows;
 }

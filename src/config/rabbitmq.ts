@@ -1,51 +1,46 @@
+import "dotenv/config";
 import amqp from "amqplib";
+import type { ConfirmChannel, Options } from "amqplib";
+import { MAIN_QUEUE } from "../messaging/notification-queues";
 
-import type {
-    ChannelModel,
-    ConfirmChannel
-} from "amqplib";
+export const NOTIFICATION_QUEUE = MAIN_QUEUE;
 
-export const NOTIFICATION_QUEUE =
-    "shopflow.order.notifications";
-
-let connection: ChannelModel | null = null;
-
-let publisherChannel: ConfirmChannel | null = null;
-
-export async function getPublisherChannel():
-    Promise<ConfirmChannel> {
-
-    if (publisherChannel) {
-        return publisherChannel;
-    }
-
-    connection = await amqp.connect(
-        process.env.RABBITMQ_URL ??
-        "amqp://guest:guest@127.0.0.1:5672"
-    );
-
-    publisherChannel =
-        await connection.createConfirmChannel();
-
-    await publisherChannel.assertQueue(
-        NOTIFICATION_QUEUE,
-        {
-            durable: true
-        }
-    );
-
-    return publisherChannel;
+export async function connectRabbitMQ() {
+  const address = process.env.RABBITMQ_URL || {
+    hostname: process.env.RABBITMQ_HOST || "127.0.0.1",
+    username: process.env.RABBITMQ_USER || "guest",
+    password: process.env.RABBITMQ_PASSWORD || "guest",
+  };
+  return amqp.connect(
+    address,
+    { timeout: 5000 }
+  );
 }
 
-export async function closeRabbitMQ(): Promise<void> {
+export function publishConfirmed(
+  channel: ConfirmChannel,
+  queue: string,
+  content: Buffer,
+  headers: Options.Publish["headers"] = {}
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error(`RabbitMQ confirmation timed out for ${queue}`));
+    }, 5000);
 
-    if (publisherChannel) {
-        await publisherChannel.close();
-        publisherChannel = null;
+    try {
+      channel.sendToQueue(queue, content, {
+        persistent: true,
+        contentType: "application/json",
+        headers,
+      }, (error) => {
+        clearTimeout(timeout);
+        if (error) reject(error);
+        else resolve();
+      });
+    } catch (error) {
+      clearTimeout(timeout);
+      reject(error);
     }
-
-    if (connection) {
-        await connection.close();
-        connection = null;
-    }
+  });
 }

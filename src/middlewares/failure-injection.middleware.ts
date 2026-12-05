@@ -9,6 +9,7 @@ export const failureInjectionMiddleware:
     next
   ) => {
     if (
+      process.env.NODE_ENV === "production" ||
       process.env.ENABLE_FAILURE_INJECTION !== "true"
     ) {
       next();

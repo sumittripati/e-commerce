@@ -1,112 +1,61 @@
-
-import dotenv from "dotenv";
-dotenv.config();
-
+import "dotenv/config";
 import { createServer } from "node:http";
 import app from "./app";
 import pool from "./config/db";
+import { closeRedis, connectRedis } from "./config/redis";
+import { closeRedisSocketAdapter } from "./realtime/redis-socket.adapter";
+import { initializeSocketIO, type ShopFlowIO } from "./realtime/socket.server";
 
-import {
-  connectRedis,
-  redisClient,
-} from "./config/redis";
-
-import {
-  initializeSocketIO,
-  type ShopFlowIO,
-} from "./realtime/socket.server";
-
-const PORT = Number(process.env.PORT || 5001);
-
-// Create HTTP server only once
+const port = Number(process.env.PORT || 5001);
 const httpServer = createServer(app);
-
-let io: ShopFlowIO | null = null;
+let io: ShopFlowIO | undefined;
 let shuttingDown = false;
 
-// Start server
-async function start(): Promise<void> {
-
-  // 1. Connect Redis
-  await connectRedis();
-
-  // 2. Initialize Socket.IO with Redis adapter
-  io = await initializeSocketIO(httpServer);
-
-  // 3. Start HTTP server
-  httpServer.listen(PORT, () => {
-    console.log(
-      `ShopFlow ${process.env.INSTANCE_ID ?? "default"} ` +
-      `+ Socket.IO running on port ${PORT}, ` +
-      `PID ${process.pid}`
-    );
-  });
-}
-
-// Graceful shutdown
-async function shutdown(signal: string): Promise<void> {
-
+async function shutdown() {
   if (shuttingDown) return;
-
   shuttingDown = true;
 
-  console.log(`Received ${signal}. Shutting down...`);
+  // Close long-lived SSE connections even when clients stay subscribed.
+  const deadline = setTimeout(() => httpServer.closeAllConnections(), 5000);
+  deadline.unref();
 
   try {
-
-    // 1. Close Socket.IO and HTTP server
-    if (io) {
-      await io.close();
-
-      console.log("Socket.IO and HTTP server closed");
-    } else if (httpServer.listening) {
-      await new Promise<void>((resolve, reject) => {
-        httpServer.close((error) => {
-          if (error) reject(error);
-          else resolve();
-        });
-      });
-
-      console.log("HTTP server closed");
-    }
-
-    // 2. Close PostgreSQL
+    await io?.close();
+  } finally {
+    clearTimeout(deadline);
+    closeRedisSocketAdapter();
+    await closeRedis();
     await pool.end();
-
-    console.log("PostgreSQL pool closed");
-
-    // 3. Close Redis
-    if (redisClient.isReady) {
-      await redisClient.quit();
-    } else if (redisClient.isOpen) {
-      redisClient.destroy();
-    }
-
-    console.log("Redis connection closed");
-
-    process.exitCode = 0;
-
-  } catch (error) {
-
-    console.error("Shutdown failed:", error);
-
-    process.exitCode = 1;
   }
 }
 
-// Shutdown signals
-process.on("SIGINT", () => {
-  void shutdown("SIGINT");
-});
+function stop(error?: unknown) {
+  if (error) {
+    console.error("ShopFlow server failed:", error);
+    process.exitCode = 1;
+  }
+  void shutdown().catch((shutdownError) => {
+    console.error("ShopFlow shutdown failed:", shutdownError);
+    process.exitCode = 1;
+  });
+}
 
-process.on("SIGTERM", () => {
-  void shutdown("SIGTERM");
-});
+async function start() {
+  if (process.env.REDIS_ENABLED !== "false" || process.env.RATE_LIMIT_ENABLED !== "false") {
+    void connectRedis().catch((error) => {
+      if (!shuttingDown) console.error("Redis startup failed:", error);
+    });
+  }
+  io = await initializeSocketIO(httpServer);
+  if (shuttingDown) {
+    await io.close();
+    return;
+  }
 
-// Start application only once
-start().catch((error) => {
-  console.error("ShopFlow startup failed:", error);
+  httpServer.once("error", stop);
+  httpServer.listen(port, () => console.log(`ShopFlow listening on ${port}`));
+}
 
-  process.exit(1);
-});
-
+process.once("SIGINT", () => stop());
+process.once("SIGTERM", () => stop());
+start().catch((error) => { if (!shuttingDown) stop(error); });

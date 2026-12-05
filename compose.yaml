@@ -1,41 +1,140 @@
+x-app: &app
+  build: .
+  environment: &app-env
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    DB_USER: shopflow
+    DB_PASSWORD: ${DB_PASSWORD:-shopflow_dev}
+    DB_NAME: shopflow
+    REDIS_URL: redis://redis:6379
+    RABBITMQ_HOST: rabbitmq
+    RABBITMQ_USER: shopflow
+    RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-shopflow_dev}
+
 services:
   redis:
     image: redis:7-alpine
     ports:
       - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: shopflow
-      POSTGRES_PASSWORD: shopflow_dev
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-shopflow_dev}
       POSTGRES_DB: shopflow
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shopflow", "-d", "shopflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
-  
+
   rabbitmq:
     image: rabbitmq:4-management
-
-    container_name: shopflow-rabbitmq
-
     hostname: shopflow-rabbitmq
-
+    environment:
+      RABBITMQ_DEFAULT_USER: shopflow
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-shopflow_dev}
     ports:
-      - "127.0.0.1:5672:5672"
-      - "127.0.0.1:15672:15672"
-
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
-
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
     restart: unless-stopped
 
+  migrate:
+    <<: *app
+    command: ["node", "dist/migrate.cjs"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *app
+    environment:
+      <<: *app-env
+      PORT: "5001"
+      TRUST_PROXY: "1"
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-shopflow}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-shopflow-api}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      PRODUCT_COMMUNICATION: http
+      PRODUCT_SERVICE_URL: http://product-service:6001
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/health/ready').then(r => { process.exitCode = r.ok ? 0 : 1 })"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  product-service:
+    <<: *app
+    command: ["node", "dist/product-service.cjs"]
+    environment:
+      <<: *app-env
+      PRODUCT_SERVICE_HOST: 0.0.0.0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-shopflow}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-shopflow-api}
+      TRUST_PROXY: "1"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:6001/health/ready').then(r => { process.exitCode = r.ok ? 0 : 1 })"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  notification-worker:
+    <<: *app
+    command: ["node", "dist/notification-worker.cjs"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "127.0.0.1:${NGINX_PORT:-8080}:8080"
     volumes:
-      rabbitmq-data:
-      name: shopflow-rabbitmq-data
+      - ./nginx/shopflow-gateway.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres_data:
+  rabbitmq-data:
+    name: shopflow-rabbitmq-data

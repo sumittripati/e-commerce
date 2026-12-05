@@ -18,12 +18,15 @@ export class CircuitBreaker {
   private failures = 0;
   private openedAt = 0;
   private probeInFlight = false;
+  private generation = 0;
 
   constructor(
     private readonly options: CircuitBreakerOptions
   ) {
     if (
+      !Number.isSafeInteger(options.failureThreshold) ||
       options.failureThreshold < 1 ||
+      !Number.isFinite(options.cooldownMs) ||
       options.cooldownMs < 1
     ) {
       throw new Error("Invalid circuit configuration");
@@ -63,15 +66,19 @@ export class CircuitBreaker {
 
     const wasProbe =
       this.state === "HALF_OPEN";
+    const generation = this.generation;
 
     try {
       const result = await operation();
 
-      this.failures = 0;
-      this.state = "CLOSED";
+      if (generation === this.generation) {
+        this.failures = 0;
+        this.state = "CLOSED";
+      }
 
       return result;
     } catch (error) {
+      if (generation !== this.generation) throw error;
       if (this.options.isFailure(error)) {
         if (wasProbe) {
           this.openCircuit();
@@ -101,6 +108,7 @@ export class CircuitBreaker {
   }
 
   private openCircuit(): void {
+    this.generation++;
     this.state = "OPEN";
     this.openedAt = Date.now();
     this.failures = 0;

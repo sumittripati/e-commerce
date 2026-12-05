@@ -1,5 +1,5 @@
 import pool from "../../config/db";
-import { cacheProduct, getCachedProduct } from "../repositories/product-cacheSrvice.repository";
+import { cacheProduct, getCachedProduct, getProductCacheVersion } from "../repositories/product-cacheSrvice.repository";
 import { Product } from "../types/product.types";
 
 
@@ -55,10 +55,11 @@ export async function getProductWithCache(
       return secondCheck;
     }
 
+    const version = await getProductCacheVersion(productId);
     const product = await loadFromDatabase(productId);
 
-    if (product !== null) {
-      await cacheProduct(productId, product);
+    if (product !== null && version !== undefined) {
+      await cacheProduct(productId, product, version);
     }
 
     return product;

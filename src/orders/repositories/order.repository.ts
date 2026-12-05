@@ -3,7 +3,8 @@ import { CreatedOrderRow, OrderRow, ProductRow } from "../types/order.type";
 import type { PoolClient } from "pg";
 
 export async function getOrderByIdRepo(
-    id: string | null
+    id: string,
+    userId: string | null
 ): Promise<OrderRow[]> {
 
     const result = await pool.query<OrderRow>(
@@ -29,10 +30,10 @@ export async function getOrderByIdRepo(
          LEFT JOIN products p
          ON p.id = oi.product_id
 
-         WHERE o.id = $1
+         WHERE o.id = $1 AND ($2::bigint IS NULL OR o.user_id = $2)
 
          ORDER BY oi.id`,
-        [id]
+        [id, userId]
     );
 
     return result.rows;

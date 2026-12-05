@@ -19,7 +19,7 @@ export async function findOrderTracking(
       SELECT
         id::text AS id,
         status,
-        NULL::timestamptz AS updated_at
+        updated_at
       FROM orders
       WHERE id = $1
         AND user_id = $2

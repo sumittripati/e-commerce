@@ -16,6 +16,7 @@ import type {
 } from "./socket.types";
 
 import { findOrderTracking } from "../orders/repositories/order-tracking.repository";
+import { parseId } from "../product/validation/validation";
 
 export type ShopFlowIO = Server<
   ClientToServerEvents,
@@ -25,8 +26,6 @@ export type ShopFlowIO = Server<
 >;
 
 let ioInstance: ShopFlowIO | null = null;
-
-const ORDER_ID_PATTERN = /^[1-9]\d*$/;
 
 function roomForOrder(orderId: string): string {
   return `order:${orderId}`;
@@ -52,7 +51,9 @@ export async function initializeSocketIO(
   });
 
   // NEW CHANGE 3: Initialize Redis Socket Adapter
-  await setupRedisSocketAdapter(io);
+  if (process.env.REDIS_SOCKET_ADAPTER_ENABLED !== "false") {
+    await setupRedisSocketAdapter(io);
+  }
 
   // Existing authentication middleware
   io.use(authenticateSocket);
@@ -67,12 +68,12 @@ export async function initializeSocketIO(
     socket.on(
       "order:subscribe",
       async (payload, callback) => {
+        if (typeof callback !== "function") return;
         try {
-          const orderId = payload?.orderId;
+          const orderId = parseId(payload?.orderId);
 
           if (
-            typeof orderId !== "string" ||
-            !ORDER_ID_PATTERN.test(orderId)
+            !orderId
           ) {
             callback({
               ok: false,
@@ -124,11 +125,11 @@ export async function initializeSocketIO(
     socket.on(
       "order:unsubscribe",
       async (payload, callback) => {
-        const orderId = payload?.orderId;
+        if (typeof callback !== "function") return;
+        const orderId = parseId(payload?.orderId);
 
         if (
-          typeof orderId !== "string" ||
-          !ORDER_ID_PATTERN.test(orderId)
+          !orderId
         ) {
           callback({
             ok: false,

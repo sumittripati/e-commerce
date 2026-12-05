@@ -19,7 +19,9 @@ export async function rateLimitMiddleware(
   }
 
   try {
-    const clientId = req.ip ?? "unknown";
+    const scope = req.baseUrl === "/products" ? "/api/products" : req.baseUrl;
+    const ip = (req.ip ?? "unknown").replace(/^::ffff:(?=\d+\.)/i, "");
+    const clientId = `${scope}:${ip}`;
 
     const maxRequests = Number(
       process.env.RATE_LIMIT_MAX ?? 5
@@ -58,6 +60,7 @@ export async function rateLimitMiddleware(
 
     next();
   } catch (error) {
-    next(error);
+    console.error("Redis rate limit failed:", error);
+    res.status(503).json({ message: "Rate limiting temporarily unavailable" });
   }
 }

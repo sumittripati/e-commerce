@@ -2,7 +2,7 @@ export type ProductSort = "newest" | "oldest";
 
 export interface ProductCursor {
   createdAt: string;
-  id: number;
+  id: string;
   sort: ProductSort;
   minPrice: string | null;
   maxPrice: string | null;
@@ -47,8 +47,7 @@ export function isValidCursor(
     !Number.isNaN(
       Date.parse(cursor.createdAt)
     ) &&
-    typeof cursor.id === "string" &&
-    /^[1-9]\d*$/.test(cursor.id) &&
+    parseId(cursor.id) !== null &&
     (
       cursor.sort === "newest" ||
       cursor.sort === "oldest"
@@ -71,19 +70,19 @@ export function isValidCursor(
 export function decodeCursor(
   value: string
 ): ProductCursor {
-  if (value.length > 2048) {
-    throw new Error("Cursor too long");
+  if (value.length > 2048 || !/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new AppError("Invalid cursor", 400);
   }
 
-  const parsed: unknown = JSON.parse(
-    Buffer.from(
-      value,
-      "base64url"
-    ).toString("utf8")
-  );
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+  } catch {
+    throw new AppError("Invalid cursor", 400);
+  }
 
   if (!isValidCursor(parsed)) {
-    throw new Error("Invalid cursor");
+    throw new AppError("Invalid cursor", 400);
   }
 
   return parsed;
@@ -100,7 +99,7 @@ export function parsePositiveLimit(
     typeof value !== "string" ||
     !/^\d+$/.test(value)
   ) {
-    throw new Error("Invalid limit");
+    throw new AppError("Invalid limit", 400);
   }
 
   const limit = Number(value);
@@ -110,11 +109,12 @@ export function parsePositiveLimit(
     limit < 1 ||
     limit > 100
   ) {
-    throw new Error(
-      "Limit must be between 1 and 100"
-    );
+    throw new AppError("Limit must be between 1 and 100", 400);
   }
 
   return limit;
 }
+
+import { AppError } from "../../utils/AppError";
+import { parseId } from "../validation/validation";
 

@@ -53,11 +53,12 @@ export async function waitForOrderStatus(
     const deadline = Date.now() + MAX_WAIT_MS;
 
     while (Date.now() < deadline) {
-      if (req.destroyed || res.destroyed) {
+      if (res.destroyed) {
         return;
       }
 
       await sleep(POLL_INTERVAL_MS);
+      if (res.destroyed) return;
 
       const current =
         await orderTrackingService.getStatus(

@@ -13,7 +13,7 @@ router.post("/login", async (req, res, next) => {
       typeof password !== "string" ||
       email.length > 255 ||
       password.length === 0 ||
-      password.length > 1024
+      Buffer.byteLength(password) > 72
     ) {
       res.status(400).json({
         message: "Invalid credentials format",

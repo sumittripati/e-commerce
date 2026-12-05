@@ -3,16 +3,17 @@ import pool from "../../config/db";
 import { AppError } from "../../utils/AppError";
 import { toPaise, fromPaise } from "../../utils/money";
 import { CreateOrderInput, ProductRow } from "../types/order.type";
-export async function getOrderByIdService(id: string | null) {
+import { enqueueOrderCreatedNotification } from "../../messaging/notification.publisher";
+import { invalidateProductCache } from "../../product/repositories/product-cacheSrvice.repository";
 
-    const rows = await orderRepository.getOrderByIdRepo(id);
+export async function getOrderByIdService(id: string, userId: string | null) {
+    const rows = await orderRepository.getOrderByIdRepo(id, userId);
 
     if (rows.length === 0) {
         return undefined;
     }
 
     const first = rows[0];
-    console.log("first ", first)
 
     return {
         orderId: first.order_id,
@@ -190,9 +191,17 @@ export async function createOrderService(
         };
 
 
-        // 10. Commit transaction
+        await enqueueOrderCreatedNotification(client, {
+            orderId: order.id,
+            userId: order.user_id,
+            totalAmount: order.total_amount,
+        });
 
         await client.query("COMMIT");
+
+        await Promise.all(
+            sortedItems.map((item) => invalidateProductCache(item.productId))
+        );
 
         return response;
 

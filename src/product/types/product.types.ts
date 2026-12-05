@@ -1,9 +1,9 @@
 export interface Product {
- id: number,
+ id: string,
  name: string,
- price: number,
+ price: string,
  stock: number
  created_at: Date;
 }
-export type CreateProductInput = Omit<Product, 'id' | "created_at">
+export type CreateProductInput = Pick<Product, "name" | "stock"> & { price: number }
 export type UpdateProductInput = Partial<CreateProductInput>

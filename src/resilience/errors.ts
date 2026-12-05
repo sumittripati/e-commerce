@@ -25,3 +25,18 @@ export class CircuitOpenError extends Error {
     this.name = "CircuitOpenError";
   }
 }
+export class DependencyUnavailableError extends Error {
+  readonly statusCode = 503;
+
+  constructor(dependency: string) {
+    super(`${dependency} is unavailable`);
+  }
+}
+
+export class DependencyTimeoutError extends Error {
+  readonly statusCode = 504;
+
+  constructor(dependency: string) {
+    super(`${dependency} request timed out`);
+  }
+}

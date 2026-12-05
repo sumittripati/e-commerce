@@ -9,12 +9,9 @@ import {
 import {
   RetryableDependencyError,
   OperationDeadlineError,
-} from "./errors";
-
-import {
   DependencyUnavailableError,
   DependencyTimeoutError,
-} from "../shared/errors/dependency.errors";
+} from "./errors";
 
 export interface ProductReader<T> {
   getById(

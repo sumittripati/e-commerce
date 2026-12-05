@@ -5,7 +5,7 @@ export function validateCreateUser(
     res: Response,
     next: NextFunction
 ) {
-    const { name, email } = req.body ?? {};
+    const { name, email, password } = req.body ?? {};
 
     // Name validation
     if (
@@ -28,6 +28,14 @@ export function validateCreateUser(
         return res.status(400).json({
             success: false,
             message: "Valid email is required"
+        });
+    }
+
+    if (password !== undefined &&
+        (typeof password !== "string" || password.length < 8 || Buffer.byteLength(password) > 72)) {
+        return res.status(400).json({
+            success: false,
+            message: "Password must contain at least 8 characters and at most 72 UTF-8 bytes"
         });
     }
 

@@ -8,8 +8,7 @@ export interface RateLimitResult {
 
 const FIXED_WINDOW_SCRIPT = `
   local key = KEYS[1]
-  local limit = tonumber(ARGV[1])
-  local windowMs = tonumber(ARGV[2])
+  local windowMs = tonumber(ARGV[1])
 
   local current = redis.call("INCR", key)
 
@@ -28,10 +27,13 @@ export async function checkFixedWindowLimit(
   windowSeconds: number
 ): Promise<RateLimitResult> {
   const windowMs = windowSeconds * 1000;
+  if (!Number.isSafeInteger(maxRequests) || maxRequests < 1 ||
+      !Number.isSafeInteger(windowMs) || windowMs < 1) {
+    throw new Error("Invalid rate limit configuration");
+  }
 
-  const windowId = Math.floor(
-    Date.now() / windowMs
-  );
+  const now = Date.now();
+  const windowId = Math.floor(now / windowMs);
 
   const key =
     `shopflow:ratelimit:fixed:${clientId}:${windowId}`;
@@ -41,8 +43,7 @@ export async function checkFixedWindowLimit(
     {
       keys: [key],
       arguments: [
-        String(maxRequests),
-        String(windowMs),
+        String((windowId + 1) * windowMs - now),
       ],
     }
   ) as number[];
